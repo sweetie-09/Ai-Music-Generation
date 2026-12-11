@@ -1,136 +1,207 @@
-# CADENCE - AI MUSIC GENERATION PLATFORM
+# 🎵 CADENCE – AI Music Generator
 
-A full-stack generative AI instrumental music studio built with **React + Vite + Tailwind CSS**, **FastAPI + Gunicorn**, **SQLite3**, **Groq Cloud**, **Hugging Face MusicGen** (with an **Algorithmic MIDI Composition Engine** fallback), **Sentence-Transformers (`all-MiniLM-L6-v2`)**, **FAISS**, and **ChromaDB**.
+### Create Music. Express Emotions. Experience AI.
 
----
-
-## Key Features
-
-- **AI Composition Studio**: Select Mood (9 moods), Genre (10 genres), Tempo (presets or custom 45–200 BPM), Instruments (multi-select), Duration (30s, 1m, 2m, or custom), and natural-language creative prompts.
-- **Groq LLM Prompt Intelligence**: Converts natural-language scene descriptions and user controls into structured musical blueprints (track title, key, chord progression, arrangement structure, MusicGen prompt, and recommendation explanations).
-- **Dual Audio Synthesis Architecture**:
-  - **Primary (AI Audio)**: Meta MusicGen (`facebook/musicgen-small`) via Hugging Face Inference API when `HF_API_TOKEN` is configured.
-  - **Fallback (Algorithmic MIDI Composition Engine)**: Multi-track polyphonic synthesizer rendering stereo WAV tracks with scales, chord progressions, basslines, melodic motifs, synthesized drums, stereo panning, and reverb—explicitly badged in the UI as **MIDI Synth** so AI-generated audio and algorithmic synthesis are always clearly distinguished.
-- **Interactive Bottom Music Player**: HTML5 Audio playback with Play/Pause, Next/Previous queue navigation, seekable progress bar, volume/mute, favorite toggle, and WAV download.
-- **Music Library, Favorites & History**: Search, filter by mood/genre, sort by date/title/tempo, delete tracks, inspect generation parameters, and regenerate similar tracks.
-- **Hybrid Vector Recommendations (FAISS + ChromaDB)**:
-  - Single-pass 384-d embeddings via `sentence-transformers/all-MiniLM-L6-v2`.
-  - **FAISS** (`IndexIDMap2` + `IndexFlatIP`) handles fast cosine similarity k-NN lookup across track IDs.
-  - **ChromaDB** (`PersistentClient`) stores track documents and filterable metadata (`mood`, `genre`, `tempo`, `instruments`) without duplicating embedding computation.
+**CADENCE** is an AI-powered music generation platform that transforms creative ideas into music. Users can customize their music by selecting mood, genre, tempo (BPM), instruments, and emotions, then generate, listen to, and download their tracks through an interactive music studio.
 
 ---
 
-## Project Structure
+## 📌 Problem Statement
+
+People may want instrumental music that matches their specific mood, genre, and tempo, but finding a suitable track can take time.
+
+CADENCE addresses this problem by providing an AI-powered platform that simplifies music creation through customizable inputs and automated music generation.
+
+## 💡 Our Solution
+
+Our solution is an AI-powered music generation platform that allows users to create personalized music without requiring professional music production skills.
+
+Users can sign up or log in using Firebase Authentication and access their personal music studio. They can select their preferred mood, genre, and tempo, and optionally enter a text prompt. The AI music-generation model, MusicGen, processes the inputs and generates an audio track.
+
+Users can then listen to, download, and access their generated music through the application.
+## ✨ Key Features
+
+- **AI Music Generation:** Generate music based on user-selected inputs.
+- **Mood Selection:** Create music according to different moods and emotions.
+- **Genre Customization:** Select preferred music genres.
+- **Tempo Control:** Customize music speed using BPM.
+- **Instrument Selection:** Choose instruments for music generation.
+- **AI Prompt Processing:** Use Groq to process and enhance user prompts.
+- **Music History:** Access previously generated tracks.
+- **Audio Playback:** Listen to generated music within the platform.
+- **Download Functionality:** Download generated audio files.
+- **Interactive Music Studio:** Manage and explore generated music.
+
+## 🛠️ Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Frontend | React.js, JavaScript, HTML, CSS |
+| Backend | Python, FastAPI |
+| AI Integration | Groq LLM |
+| Audio Processing | Python audio utilities |
+| Embeddings | Embedding models and services |
+| Database | Database integration |
+| Deployment | Render, Vercel |
+| Containerization | Docker |
+| Web Server | Nginx |
+| Version Control | Git, GitHub |
+
+## 🏗️ Project Architecture
+
+CADENCE follows a frontend-backend architecture.
+
+1. **Frontend Layer:** React provides the user interface and collects music preferences.
+2. **API Layer:** Backend routes receive requests from the frontend.
+3. **AI Processing Layer:** Groq processes prompts, while the audio-generation service handles music generation.
+4. **Recommendation Layer:** Embedding and recommendation services support personalized music recommendations.
+5. **Data Layer:** Database modules manage application data and models.
+6. **Output Layer:** Generated music is made available for playback and download.
+
+## 📂 Project Structure
 
 ```text
 AI-MUSIC-GENERATOR/
-├── backend/
+│
+├── backend/                         # Backend application
+│   │
 │   ├── app/
 │   │   ├── database/
-│   │   │   ├── db.py
-│   │   │   └── models.py
+│   │   │   ├── db.py                # Database connection
+│   │   │   └── models.py            # Data models
+│   │   │
 │   │   ├── routes/
-│   │   │   ├── music.py
-│   │   │   ├── recommendations.py
-│   │   │   └── history.py
+│   │   │   ├── music.py             # Music generation API routes
+│   │   │   ├── recommendations.py   # Recommendation API routes
+│   │   │   └── history.py           # Music history API routes
+│   │   │
 │   │   ├── services/
-│   │   │   ├── groq_service.py
-│   │   │   ├── audio_generation.py
-│   │   │   ├── embedding_service.py
+│   │   │   ├── groq_service.py      # Groq AI integration
+│   │   │   ├── audio_generation.py  # Audio generation logic
+│   │   │   ├── embedding_service.py # Embedding operations
 │   │   │   └── recommendation_service.py
+│   │   │
 │   │   ├── utils/
-│   │   │   └── audio_utils.py
-│   │   ├── config.py
-│   │   └── main.py
-│   ├── generated_music/
-│   ├── main.py
-│   ├── requirements.txt
-│   ├── Procfile
-│   ├── Dockerfile
-│   └── .env.example
-├── frontend/
+│   │   │   └── audio_utils.py       # Audio helper functions
+│   │   │
+│   │   ├── config.py                # Application configuration
+│   │   └── main.py                  # Main backend application
+│   │
+│   ├── generated_music/             # Generated audio storage
+│   ├── main.py                      # Backend startup entry point
+│   ├── requirements.txt             # Python dependencies
+│   ├── Procfile                     # Deployment startup command
+│   ├── Dockerfile                   # Backend Docker configuration
+│   └── .env.example                 # Backend environment variables
+│
+├── frontend/                        # Frontend application
+│   │
 │   ├── src/
-│   │   ├── components/
-│   │   ├── constants/
-│   │   ├── hooks/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── package.json
-│   ├── vite.config.js
-│   ├── vercel.json
-│   └── .env.example
-├── render.yaml
-├── .gitignore
-└── README.md
+│   │   ├── components/              # Reusable UI components
+│   │   ├── constants/               # Shared constants
+│   │   ├── hooks/                   # Custom React hooks
+│   │   ├── pages/                   # Application pages
+│   │   ├── services/                # API communication
+│   │   ├── App.jsx                  # Main React component
+│   │   └── main.jsx                 # Frontend entry point
+│   │
+│   ├── package.json                 # Frontend dependencies
+│   ├── vite.config.js               # Vite configuration
+│   ├── vercel.json                  # Vercel deployment settings
+│   └── .env.example                 # Frontend environment variables
+│
+├── render.yaml                      # Render deployment configuration
+├── .gitignore                       # Git ignored files
+└── README.md                        # Project documentation
 ```
 
----
+### 📖 Folder Responsibilities
 
-## Local Setup & Execution
+| Folder/File | Purpose |
+|---|---|
+| `database/` | Manages database connections and data models. |
+| `routes/` | Defines API endpoints for music, recommendations, and history. |
+| `services/` | Contains AI integration, audio generation, embeddings, and recommendation logic. |
+| `utils/` | Provides reusable audio-processing functions. |
+| `components/` | Contains reusable frontend UI elements. |
+| `pages/` | Organizes different application pages. |
+| `hooks/` | Contains reusable React hooks. |
+| `services/` (frontend) | Handles communication with backend APIs. |
+| `generated_music/` | Stores generated music files. |
 
-### 1. Backend (Python / FastAPI)
+## 🔄 Application Workflow
+
+1. User signs in and accesses the music studio.
+2. User selects mood, genre, BPM, instruments, and emotions.
+3. Frontend collects the selected preferences.
+4. Backend receives the music-generation request.
+5. Input parameters are validated.
+6. Groq processes the prompt where required.
+7. The audio-generation service communicates with the music-generation system.
+8. Generated audio is returned to the application.
+9. User can listen to and download the generated music.
+10. Music history and recommendation features help users explore their music.
+
+## ⚙️ Installation and Setup
+
+### Prerequisites
+
+- Python
+- Node.js and npm
+- Git
+- Required API credentials
+
+### 1. Clone the Repository
 
 ```bash
-cd AI-MUSIC-GENERATOR/backend
-python -m venv .venv
+git clone https://github.com/YOUR-USERNAME/AI-Music-Generation.git
+cd AI-Music-Generation
+```
 
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-# macOS / Linux
-# source .venv/bin/activate
+### 2. Backend Setup
 
+```bash
+cd backend
 pip install -r requirements.txt
-cp .env.example .env
 ```
 
-Edit `backend/.env` and add your API keys (never commit `.env`):
-- `GROQ_API_KEY` (from https://console.groq.com) — optional; falls back to rule-based NLP planner if unset.
-- `HF_API_TOKEN` (from https://huggingface.co/settings/tokens) — optional; falls back to the Algorithmic MIDI Composition Engine if unset or unavailable.
+Configure the required environment variables using the provided `.env.example` file.
 
-Start the backend server:
+Start the backend using the startup command configured in your application.
 
-```bash
-python main.py
-# Or production Gunicorn (Linux/macOS):
-# gunicorn -k uvicorn.workers.UvicornWorker -w 2 -b 0.0.0.0:8000 main:app
-```
+### 3. Frontend Setup
 
-Backend runs at `http://localhost:8000` (API docs at `http://localhost:8000/docs`).
-
-### 2. Frontend (React + Vite + Tailwind CSS)
+Open another terminal:
 
 ```bash
-cd AI-MUSIC-GENERATOR/frontend
+cd frontend
 npm install
 npm run dev
 ```
 
-Frontend runs at `http://localhost:5173` and proxies `/api/*` requests to `http://127.0.0.1:8000`.
+Open the local URL displayed by Vite in your browser.
 
----
+## 🚀 Deployment
 
-## REST API Endpoints
+The project includes deployment configuration for:
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `POST` | `/api/music/generate` | Plan via Groq, generate audio, persist to SQLite, index vectors |
-| `GET` | `/api/music/library` | List/search/filter/sort saved tracks |
-| `GET` | `/api/music/history` | Retrieve generation history |
-| `GET` | `/api/music/recommendations` | FAISS + ChromaDB semantic recommendations |
-| `POST` | `/api/music/favorite` | Toggle or set track favorite status |
-| `DELETE` | `/api/music/{track_id}` | Delete track, audio file, and vector index entries |
-| `GET` | `/api/music/{track_id}/stream` | Stream audio file for HTML5 Audio playback |
-| `GET` | `/api/music/{track_id}/download` | Download generated audio file |
-| `GET` | `/api/dashboard` | Dashboard statistics, recent tracks, favorites |
-| `GET` / `PUT` | `/api/preferences` | Read or update user preferences |
-| `GET` | `/api/health` | Health & AI/Vector service diagnostics |
+- **Render:** Backend deployment using `render.yaml` and Docker configuration.
+- **Vercel:** Frontend deployment using `vercel.json`.
+- **Nginx:** Web server and reverse-proxy configuration.
 
----
+## 🎯 Target Users
 
-## Deployment
+- Music enthusiasts
+- Beginner musicians
+- Content creators
+- Video creators
+- People interested in AI-powered music creation
 
-- **Frontend (Vercel)**: Import `AI-MUSIC-GENERATOR/frontend` into Vercel (`frontend/vercel.json` is preconfigured). Set `VITE_API_BASE_URL` to your deployed backend URL.
-- **Backend (Render / Railway / Docker)**: Use `render.yaml`, `backend/Dockerfile`, or `backend/Procfile` with Gunicorn + UvicornWorker and attach a persistent disk for SQLite, `generated_music/`, `chroma_db/`, and `faiss_index/`. Set `CORS_ORIGINS` to include your Vercel domain.
-git
+## 🔮 Future Enhancements
+
+- Improved music-generation quality.
+- Additional genres and instruments.
+- More advanced music customization.
+- Enhanced recommendation capabilities.
+- Improved system performance and scalability.
+
