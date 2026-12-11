@@ -4,16 +4,13 @@ import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAKjMj78K5NLWwwXJLumJmZiWgoQKvZty8',
-  authDomain:
-    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'ai-music-generator-4361a.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'ai-music-generator-4361a',
-  storageBucket:
-    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'ai-music-generator-4361a.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '440168793003',
-  appId:
-    import.meta.env.VITE_FIREBASE_APP_ID || '1:440168793003:web:2693aa2b8086ba308e88ee',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-VFBRXYD4V9',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
 // Guard against duplicate app initialization during Vite HMR reloads
