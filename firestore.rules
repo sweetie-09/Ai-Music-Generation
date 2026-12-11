@@ -1,0 +1,388 @@
+rules_version = '2';
+
+// =============================================================================
+// Assumed Data Model — CADENCE (AI-MUSIC-GENERATOR)
+// =============================================================================
+//
+// This security rules file assumes the following data structures produced by
+// frontend/src/services/firestoreSync.js:
+//
+// 1. Collection: users
+//    Document ID: {userId} (Firebase Auth UID)
+//    Access: Owner-only (get, create, update). List & delete denied to protect PII.
+//    Fields (all required, strict schema):
+//      - uid: string (required, == userId, immutable on update)
+//      - username: string (required, 1..64 chars)
+//      - email: string (required, 0..254 chars; "" or valid email format)
+//      - avatar_url: string (required, 0..1024 chars)
+//      - auth_provider: string (required, 1..40 chars)
+//      - preferred_moods: list<string> (required, <= 20 items, each 1..60 chars)
+//      - preferred_genres: list<string> (required, <= 20 items, each 1..60 chars)
+//      - preferred_instruments: list<string> (required, <= 30 items, each 1..60 chars)
+//      - preferred_tempo: number (required, 40..220)
+//      - createdAt: timestamp (required, == request.time on create, immutable on update)
+//      - updatedAt: timestamp (required, == request.time on create & update)
+//
+// 2. Collection: users/{userId}/tracks
+//    Document ID: {trackId}
+//    Access: Owner-only (read including orderBy('updatedAtMs', 'desc'), create, update, delete)
+//    Fields (all required, strict schema):
+//      - id: number (required)
+//      - uid: string (required, == userId, immutable on update)
+//      - title: string (required, 1..120 chars)
+//      - mood: string (required, 1..60 chars)
+//      - genre: string (required, 1..60 chars)
+//      - tempo: number (required, 30..260)
+//      - instruments: list<string> (required, <= 20 items, each 1..60 chars)
+//      - duration: number (required, 0..3600)
+//      - prompt: string (required, 0..2000 chars)
+//      - audio_url: string (required, 0..500 chars)
+//      - download_url: string (required, 0..500 chars)
+//      - cover_url: string (required, 0..500 chars)
+//      - cover_status: string (required, 0..32 chars; e.g. '', 'pending', 'generating', 'ready', 'failed')
+//      - cover_source: string (required, 0..32 chars; e.g. '', 'ai', 'uploaded')
+//      - generation_engine: string (required, 0..100 chars)
+//      - is_ai_audio: bool (required)
+//      - is_favorite: bool (required)
+//      - created_at: string (required, 0..64 chars)
+//      - updatedAtMs: number (required, > 0)
+//      - updatedAt: timestamp (required, == request.time on create & update)
+//
+// 3. Collection: users/{userId}/studio_projects
+//    Document ID: {projectId} (1..100 chars, e.g. "active_workspace" or project ID)
+//    Access: Owner-only (read including orderBy('updatedAtMs', 'desc'), create, update, delete)
+//    Fields (all required, strict schema):
+//      - id: string (required, 1..100 chars, == projectId, immutable on update)
+//      - uid: string (required, == userId, immutable on update)
+//      - projectTitle: string (required, 1..120 chars)
+//      - projectBpm: number (required, 30..260)
+//      - isActiveWorkspace: bool (required)
+//      - clips: list (required, <= 64 items)
+//      - selectedClipId: string (<= 120 chars) or null (required)
+//      - clipRanges: map (required, <= 64 keys)
+//      - rangeToolActive: bool (required)
+//      - pxPerSecond: number (required, 8..200)
+//      - rightPanelOpen: bool (required)
+//      - splitMode: string (required, 1..40 chars)
+//      - splitEnginePref: string (required, 1..40 chars)
+//      - exportFormat: string (required, 1..20 chars)
+//      - aiPrompt: string (required, 0..1000 chars)
+//      - hasUnsavedChanges: bool (required)
+//      - playheadMs: number (required, >= 0)
+//      - masterVolume: number (required, 0..2)
+//      - isLooping: bool (required)
+//      - clipCount: number (required, 0..64, == clips.size())
+//      - createdAtMs: number (required, > 0, immutable on update)
+//      - updatedAtMs: number (required, > 0)
+//      - updatedAt: timestamp (required, == request.time on create & update)
+//
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringValue(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidStringElement(items, idx, maxLen) {
+      return items.size() <= idx ||
+        (items[idx] is string && items[idx].size() >= 1 && items[idx].size() <= maxLen);
+    }
+
+    function isValidStringElements0To19(items, maxLen) {
+      return isValidStringElement(items, 0, maxLen) &&
+        isValidStringElement(items, 1, maxLen) &&
+        isValidStringElement(items, 2, maxLen) &&
+        isValidStringElement(items, 3, maxLen) &&
+        isValidStringElement(items, 4, maxLen) &&
+        isValidStringElement(items, 5, maxLen) &&
+        isValidStringElement(items, 6, maxLen) &&
+        isValidStringElement(items, 7, maxLen) &&
+        isValidStringElement(items, 8, maxLen) &&
+        isValidStringElement(items, 9, maxLen) &&
+        isValidStringElement(items, 10, maxLen) &&
+        isValidStringElement(items, 11, maxLen) &&
+        isValidStringElement(items, 12, maxLen) &&
+        isValidStringElement(items, 13, maxLen) &&
+        isValidStringElement(items, 14, maxLen) &&
+        isValidStringElement(items, 15, maxLen) &&
+        isValidStringElement(items, 16, maxLen) &&
+        isValidStringElement(items, 17, maxLen) &&
+        isValidStringElement(items, 18, maxLen) &&
+        isValidStringElement(items, 19, maxLen);
+    }
+
+    function isValidStringList20(items, maxLen) {
+      return items is list &&
+        items.size() <= 20 &&
+        isValidStringElements0To19(items, maxLen);
+    }
+
+    function isValidStringList30(items, maxLen) {
+      return items is list &&
+        items.size() <= 30 &&
+        isValidStringElements0To19(items, maxLen) &&
+        isValidStringElement(items, 20, maxLen) &&
+        isValidStringElement(items, 21, maxLen) &&
+        isValidStringElement(items, 22, maxLen) &&
+        isValidStringElement(items, 23, maxLen) &&
+        isValidStringElement(items, 24, maxLen) &&
+        isValidStringElement(items, 25, maxLen) &&
+        isValidStringElement(items, 26, maxLen) &&
+        isValidStringElement(items, 27, maxLen) &&
+        isValidStringElement(items, 28, maxLen) &&
+        isValidStringElement(items, 29, maxLen);
+    }
+
+    // =========================================================================
+    // Domain Validators (Used in BOTH create and update)
+    // =========================================================================
+
+    function isValidUser(data, userId) {
+      let allowedFields = [
+        'uid',
+        'username',
+        'email',
+        'avatar_url',
+        'auth_provider',
+        'preferred_moods',
+        'preferred_genres',
+        'preferred_instruments',
+        'preferred_tempo',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.uid is string && data.uid == userId &&
+        validStringValue(data.username, 1, 64) &&
+        data.email is string && data.email.size() <= 254 &&
+        (data.email == '' || isValidEmail(data.email)) &&
+        validStringValue(data.avatar_url, 0, 1024) &&
+        validStringValue(data.auth_provider, 1, 40) &&
+        isValidStringList20(data.preferred_moods, 60) &&
+        isValidStringList20(data.preferred_genres, 60) &&
+        isValidStringList30(data.preferred_instruments, 60) &&
+        data.preferred_tempo is number &&
+        data.preferred_tempo >= 40 &&
+        data.preferred_tempo <= 220 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrack(data, userId) {
+      let allowedFields = [
+        'id',
+        'uid',
+        'title',
+        'mood',
+        'genre',
+        'tempo',
+        'instruments',
+        'duration',
+        'prompt',
+        'audio_url',
+        'download_url',
+        'cover_url',
+        'cover_status',
+        'cover_source',
+        'generation_engine',
+        'is_ai_audio',
+        'is_favorite',
+        'created_at',
+        'updatedAtMs',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.id is number &&
+        data.uid is string && data.uid == userId &&
+        validStringValue(data.title, 1, 120) &&
+        validStringValue(data.mood, 1, 60) &&
+        validStringValue(data.genre, 1, 60) &&
+        data.tempo is number && data.tempo >= 30 && data.tempo <= 260 &&
+        isValidStringList20(data.instruments, 60) &&
+        data.duration is number && data.duration >= 0 && data.duration <= 3600 &&
+        validStringValue(data.prompt, 0, 2000) &&
+        validStringValue(data.audio_url, 0, 500) &&
+        validStringValue(data.download_url, 0, 500) &&
+        validStringValue(data.cover_url, 0, 500) &&
+        validStringValue(data.cover_status, 0, 32) &&
+        validStringValue(data.cover_source, 0, 32) &&
+        validStringValue(data.generation_engine, 0, 100) &&
+        data.is_ai_audio is bool &&
+        data.is_favorite is bool &&
+        validStringValue(data.created_at, 0, 64) &&
+        data.updatedAtMs is number && data.updatedAtMs > 0 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudioProject(data, userId, projectId) {
+      let allowedFields = [
+        'id',
+        'uid',
+        'projectTitle',
+        'projectBpm',
+        'isActiveWorkspace',
+        'clips',
+        'selectedClipId',
+        'clipRanges',
+        'rangeToolActive',
+        'pxPerSecond',
+        'rightPanelOpen',
+        'splitMode',
+        'splitEnginePref',
+        'exportFormat',
+        'aiPrompt',
+        'hasUnsavedChanges',
+        'playheadMs',
+        'masterVolume',
+        'isLooping',
+        'clipCount',
+        'createdAtMs',
+        'updatedAtMs',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringValue(data.id, 1, 100) && data.id == projectId &&
+        data.uid is string && data.uid == userId &&
+        validStringValue(data.projectTitle, 1, 120) &&
+        data.projectBpm is number && data.projectBpm >= 30 && data.projectBpm <= 260 &&
+        data.isActiveWorkspace is bool &&
+        data.clips is list && data.clips.size() <= 64 &&
+        (data.selectedClipId == null || validStringValue(data.selectedClipId, 0, 120)) &&
+        data.clipRanges is map && data.clipRanges.keys().size() <= 64 &&
+        data.rangeToolActive is bool &&
+        data.pxPerSecond is number && data.pxPerSecond >= 8 && data.pxPerSecond <= 200 &&
+        data.rightPanelOpen is bool &&
+        validStringValue(data.splitMode, 1, 40) &&
+        validStringValue(data.splitEnginePref, 1, 40) &&
+        validStringValue(data.exportFormat, 1, 20) &&
+        validStringValue(data.aiPrompt, 0, 1000) &&
+        data.hasUnsavedChanges is bool &&
+        data.playheadMs is number && data.playheadMs >= 0 &&
+        data.masterVolume is number && data.masterVolume >= 0 && data.masterVolume <= 2 &&
+        data.isLooping is bool &&
+        data.clipCount is number && data.clipCount >= 0 && data.clipCount <= 64 &&
+        data.clipCount == data.clips.size() &&
+        data.createdAtMs is number && data.createdAtMs > 0 &&
+        data.updatedAtMs is number && data.updatedAtMs > 0 &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /users/{userId} {
+      // Strictly owner-only get (PII such as email is stored here; list is denied)
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidUser(request.resource.data, userId) &&
+        uidUnchanged() &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        isDocOwner() &&
+        isValidUser(request.resource.data, userId) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+
+      // Synced Music Library Tracks (supports query(..., orderBy('updatedAtMs', 'desc')))
+      match /tracks/{trackId} {
+        allow read: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidTrack(request.resource.data, userId) &&
+          uidUnchanged() &&
+          request.resource.data.updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          isDocOwner() &&
+          isValidTrack(request.resource.data, userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['uid']) &&
+          request.resource.data.updatedAt == request.time;
+
+        allow delete: if isOwner(userId) &&
+          (resource == null || isDocOwner());
+      }
+
+      // Synced Studio Editing Workspaces & Saved Projects
+      match /studio_projects/{projectId} {
+        allow read: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidStudioProject(request.resource.data, userId, projectId) &&
+          uidUnchanged() &&
+          request.resource.data.updatedAt == request.time;
+
+        allow update: if isOwner(userId) &&
+          isDocOwner() &&
+          isValidStudioProject(request.resource.data, userId, projectId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['id', 'uid', 'createdAtMs']) &&
+          request.resource.data.updatedAt == request.time;
+
+        allow delete: if isOwner(userId) &&
+          (resource == null || isDocOwner());
+      }
+    }
+
+    // Default deny fallback for all unspecified paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

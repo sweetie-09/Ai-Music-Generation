@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: aethersound-ai-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -k uvicorn.workers.UvicornWorker -w 1 -b 0.0.0.0:$PORT --timeout 180 main:app
+    healthCheckPath: /api/health
+    disk:
+      name: aethersound-persistent-data
+      mountPath: /opt/render/project/src/backend/persistent
+      sizeGB: 2
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LOW_MEMORY_MODE
+        value: "true"
+      - key: DB_POOL_MIN
+        value: "4"
+      - key: DB_POOL_MAX
+        value: "24"
+      - key: AI_QUEUE_WORKERS
+        value: "4"
+      - key: MAX_CONCURRENT_STEM_JOBS
+        value: "2"
+      - key: LB_STRATEGY
+        value: workload_aware
+      - key: RATE_LIMIT_RPM
+        value: "240"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: HF_API_TOKEN
+        sync: false
+      - key: HF_MUSIC_MODEL
+        value: facebook/musicgen-small
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_PATH
+        value: /opt/render/project/src/backend/persistent/music_generator.db
+      - key: GENERATED_MUSIC_DIR
+        value: /opt/render/project/src/backend/persistent/generated_music
+      - key: CHROMA_PERSIST_DIR
+        value: /opt/render/project/src/backend/persistent/chroma_db
+      - key: FAISS_INDEX_DIR
+        value: /opt/render/project/src/backend/persistent/faiss_index

@@ -1,0 +1,82 @@
+services:
+  cadence-api-1:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: production
+      INSTANCE_ID: cadence-api-1
+      PORT: 8000
+      DATABASE_PATH: /data/music_generator.db
+      GENERATED_MUSIC_DIR: /data/generated_music
+      COVER_ART_DIR: /data/cover_art
+      CHROMA_PERSIST_DIR: /data/chroma_db
+      FAISS_INDEX_DIR: /data/faiss_index
+      AVATARS_DIR: /data/avatars
+      STUDIO_STEMS_DIR: /data/studio_stems
+      DB_POOL_MIN: 4
+      DB_POOL_MAX: 24
+      AI_QUEUE_WORKERS: 4
+      MAX_CONCURRENT_STEM_JOBS: 2
+      UPSTREAM_BACKENDS: http://cadence-api-1:8000,http://cadence-api-2:8000
+      LB_STRATEGY: workload_aware
+    env_file:
+      - ./backend/.env
+    volumes:
+      - cadence_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  cadence-api-2:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: production
+      INSTANCE_ID: cadence-api-2
+      PORT: 8000
+      DATABASE_PATH: /data/music_generator.db
+      GENERATED_MUSIC_DIR: /data/generated_music
+      COVER_ART_DIR: /data/cover_art
+      CHROMA_PERSIST_DIR: /data/chroma_db
+      FAISS_INDEX_DIR: /data/faiss_index
+      AVATARS_DIR: /data/avatars
+      STUDIO_STEMS_DIR: /data/studio_stems
+      DB_POOL_MIN: 4
+      DB_POOL_MAX: 24
+      AI_QUEUE_WORKERS: 4
+      MAX_CONCURRENT_STEM_JOBS: 2
+      UPSTREAM_BACKENDS: http://cadence-api-1:8000,http://cadence-api-2:8000
+      LB_STRATEGY: workload_aware
+    env_file:
+      - ./backend/.env
+    volumes:
+      - cadence_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  cadence-nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8000:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      cadence-api-1:
+        condition: service_healthy
+      cadence-api-2:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  cadence_data:
